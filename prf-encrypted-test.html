@@ -23,6 +23,41 @@ const fragment = new URLSearchParams(
 
 const automaticReference = fragment.get('reference');
 
+
+// REFERENCE_VALIDATION_V1
+if (automaticReference) {
+    try {
+        const r = JSON.parse(automaticReference);
+
+        const fields = [
+            ['Credential ID', r.id],
+            ['Salt', r.salt],
+            ['Digest', r.digest]
+        ];
+
+        const lengths = fields.map(([name, value]) => {
+            const bytes = dec(value);
+            if (enc(bytes) !== value)
+                throw Error(name + ' encoding mismatch.');
+            return name + ': ' + bytes.length + ' bytes';
+        });
+
+        if (r.version !== 1 || r.rp !== rp ||
+            dec(r.id).length === 0 ||
+            dec(r.salt).length !== 32 ||
+            dec(r.digest).length !== 32)
+            throw Error('Invalid reference structure.');
+
+        $('status').textContent =
+            'PASS: Reference structure and encoding.\n' +
+            lengths.join('\n');
+
+    } catch(e) {
+        $('verify').disabled = true;
+        $('status').textContent =
+            'FAIL: Reference validation: ' + e.message;
+    }
+}
 if (automaticReference) {
     $('reference').value = automaticReference;
     history.replaceState(
