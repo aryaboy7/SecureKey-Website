@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1">
+<title>SecureKey DEV Bridge</title>
+<style>
+body {
+    font: 18px -apple-system, sans-serif;
+    max-width: 600px;
+    margin: 40px auto;
+    padding: 20px;
+}
+button {
+    background: #1759a6;
+    color: white;
+    padding: 16px;
+    border: 0;
+    border-radius: 10px;
+    width: 100%;
+    font-size: 18px;
+}
+</style>
+</head>
+<body>
+<h1>SecureKey Manager</h1>
+<h2>Browser Bridge Diagnostics</h2>
+<p>v0.0.3-dev</p>
+
+<p>DEV only. No passwords or cryptographic secrets.</p>
+
+<button id="returnButton" disabled>
+    Return to SecureKey
+</button>
+
+<p id="status"></p>
+
+<script>
+const state = new URLSearchParams(
+    location.search
+).get("state");
+
+const status = document.getElementById("status");
+const button = document.getElementById("returnButton");
+
+if (state && /^[a-f0-9-]{36}$/i.test(state)) {
+    status.textContent = "Diagnostic session ready.";
+    button.disabled = false;
+
+    button.onclick = () => {
+        const callback = new URL(
+            "com.aryaboy7.securekey.ios.dev://callback"
+        );
+
+        callback.searchParams.set("state", state);
+        callback.searchParams.set("result", "bridge-test");
+
+        location.href = callback.toString();
+    };
+} else {
+    status.textContent =
+        "Open this page from SecureKey-iOS.";
+}
+</script>
+</body>
+</html>
