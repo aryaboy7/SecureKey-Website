@@ -16,6 +16,21 @@ $('baseline').onclick=()=>run(async()=>{if(!record)throw Error('Register a DEV c
 const state = new URLSearchParams(location.search).get('state');
 let verifiedReference = null;
 
+// AUTO_REFERENCE_V1
+const fragment = new URLSearchParams(
+    location.hash.substring(1)
+);
+
+const automaticReference = fragment.get('reference');
+
+if (automaticReference) {
+    $('reference').value = automaticReference;
+    history.replaceState(
+        null, '', location.pathname + location.search
+    );
+}
+
+
 let encryptedPayload = null;
 
 async function encryptPRF(secret) {
