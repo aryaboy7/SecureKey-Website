@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SecureKey DEV PRF Diagnostics</title><style>body{font:17px system-ui;max-width:650px;margin:32px auto;padding:0 18px;color:#17243a;background:#f5f7fb}main{background:white;padding:22px;border-radius:16px}button,textarea{font:inherit;width:100%;box-sizing:border-box;margin:8px 0;padding:12px}button{background:#1756a5;color:white;border:0;border-radius:8px}button:disabled{opacity:.5}textarea{height:125px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf1f7;padding:14px;border-radius:8px}small{color:#536174}</style></head><body><main><h1>SecureKey PRF Bridge</h1><p>v0.0.5 — DEV ONLY</p><p>Use your physical YubiKey. Never enter a production master password or recovery key. Enter your FIDO2 PIN only in the browser's system prompt. If the PIN is rejected, stop.</p><button id="register" hidden>1. Register DEV security key</button><button id="baseline" hidden>2. Authenticate and create reference</button><label for="reference">Test reference (credential ID, public test salt and output digest)</label><textarea id="reference" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Copy reference to another device or paste it here"></textarea><button id="verify">Authenticate with YubiKey</button><button id="returnButton" disabled>Return to SecureKey</button><pre id="status" role="status" aria-live="polite">Ready.</pre><small>No network requests are made by this script. No production data is used. The reference is for testing only; do not publish it. Registration adds a test credential; it does not reset the key.</small></main><script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SecureKey DEV PRF Diagnostics</title><style>body{font:17px system-ui;max-width:650px;margin:32px auto;padding:0 18px;color:#17243a;background:#f5f7fb}main{background:white;padding:22px;border-radius:16px}button,textarea{font:inherit;width:100%;box-sizing:border-box;margin:8px 0;padding:12px}button{background:#1756a5;color:white;border:0;border-radius:8px}button:disabled{opacity:.5}textarea{height:125px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf1f7;padding:14px;border-radius:8px}small{color:#536174}#returnButton{display:block;text-align:center;font:inherit;text-decoration:none;box-sizing:border-box;width:100%;padding:14px;margin:8px 0;background:#1756a5;color:white;border-radius:8px;touch-action:manipulation}#returnButton[hidden]{display:none}</style></head><body><main><h1>Verify your YubiKey</h1><p>Connect your YubiKey. Enter its PIN if prompted, then touch the key when it flashes.</p><button id="register" hidden>1. Register DEV security key</button><button id="baseline" hidden>2. Authenticate and create reference</button><label for="reference">Test reference (credential ID, public test salt and output digest)</label><textarea id="reference" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Copy reference to another device or paste it here"></textarea><button id="verify">Authenticate with YubiKey</button><a id="returnButton" hidden>Return to SecureKey</a><pre id="status" role="status" aria-live="polite">Ready.</pre><small>No network requests are made by this script. No production data is used. The reference is for testing only; do not publish it. Registration adds a test credential; it does not reset the key.</small></main><script>
 'use strict';
 const $=id=>document.getElementById(id), rp=location.hostname;
 const enc=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
@@ -14,7 +14,7 @@ async function assertion(r){if(r.version!==1||r.rp!==rp||typeof r.id!=='string'|
 $('baseline').onclick=()=>run(async()=>{if(!record)throw Error('Register a DEV credential first.');if(record.digest)throw Error('Reference already created. Use Verify.');$('status').textContent='Waiting for security key authentication…';record.digest=await assertion(record);$('reference').value=JSON.stringify(record);$('status').textContent='PASS: 32-byte PRF output, user verification and device-bound flags confirmed.\nReference created. Copy it to the other device.\nUse Verify here first to check repeatability.';});
 
 const state = new URLSearchParams(location.search).get('state');
-let verifiedReference = null;
+
 
 // AUTO_REFERENCE_V1
 const fragment = new URLSearchParams(
@@ -35,11 +35,11 @@ if (automaticReference) {
             ['Digest', r.digest]
         ];
 
-        const lengths = fields.map(([name, value]) => {
+        fields.forEach(([name, value]) => {
             const bytes = dec(value);
             if (enc(bytes) !== value)
                 throw Error(name + ' encoding mismatch.');
-            return name + ': ' + bytes.length + ' bytes';
+
         });
 
         if (r.version !== 1 || r.rp !== rp ||
@@ -49,8 +49,10 @@ if (automaticReference) {
             throw Error('Invalid reference structure.');
 
         $('status').textContent =
-            'PASS: Reference structure and encoding.\n' +
-            lengths.join('\n');
+            'Ready to verify your YubiKey.';
+        $('reference').hidden = true;
+        document.querySelector('label[for=reference]').hidden = true;
+        document.querySelector('small').hidden = true;
 
     } catch(e) {
         $('verify').disabled = true;
@@ -154,13 +156,15 @@ const validSession = state &&
     /^[a-f0-9-]{36}$/i.test(state);
 
 $('reference').oninput = () => {
-    verifiedReference = null;
-    $('returnButton').disabled = true;
+    $('returnButton').hidden = true;
+    $('returnButton').removeAttribute('href');
+    $('verify').hidden = false;
 };
 
 $('verify').onclick = () => run(async () => {
-    verifiedReference = null;
-    $('returnButton').disabled = true;
+    $('returnButton').hidden = true;
+    $('returnButton').removeAttribute('href');
+    $('verify').hidden = false;
 
     if (!validSession)
         throw Error('Open this page from SecureKey-iOS.');
@@ -186,24 +190,9 @@ $('verify').onclick = () => run(async () => {
 
     encryptedPayload = await encryptPRF(secret);
     secret.fill(0);
-    verifiedReference = reference;
 
     $('status').textContent =
-        'PASS: Identical 32-byte PRF output.\n' +
-        'YubiKey verification successful.\n' +
-        'Tap Return to SecureKey.';
-
-    $('returnButton').disabled = false;
-});
-
-$('returnButton').onclick = () => {
-    if (!validSession ||
-        verifiedReference === null ||
-        verifiedReference !== $('reference').value)
-        return;
-
-    $('returnButton').disabled = true;
-    verifiedReference = null;
+        'YubiKey verified. If SecureKey does not open, tap Return to SecureKey.';
 
     const callback = new URL(
         'com.aryaboy7.securekey.ios.dev://callback'
@@ -213,9 +202,14 @@ $('returnButton').onclick = () => {
     callback.searchParams.set('result', 'prf-encrypted-pass');
 
     callback.searchParams.set('payload', encryptedPayload);
-    encryptedPayload = null;
-    location.href = callback.toString();
-};
+    const link = $('returnButton');
+    link.href = callback.toString();
+    $('verify').hidden = true;
+    link.hidden = false;
+    link.focus({preventScroll:true});
+    link.scrollIntoView({block:'nearest'});
+    location.href = link.href;
+});
 
 if (!validSession) {
     $('verify').disabled = true;
